@@ -1,0 +1,40 @@
+[build-system]
+requires = ["setuptools>=68.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "pydantic-money"
+version = "0.1.0"
+description = "Zero-dependency immutable ISO-4217 Decimal & minor-unit Money arithmetic with lossless Largest-Remainder allocation and native Pydantic v2 core/JSON schema hooks (modern replacement for py-moneyed & py-money)."
+readme = "README.md"
+license = "MIT"
+authors = [{ name = "vovanmix" }]
+requires-python = ">=3.10"
+dependencies = []
+keywords = ["money", "currency", "iso4217", "pydantic", "decimal", "finance", "accounting", "py-moneyed"]
+classifiers = [
+  "Development Status :: 4 - Beta",
+  "Intended Audience :: Developers",
+  "Intended Audience :: Financial and Insurance Industry",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3.10",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Programming Language :: Python :: 3.13",
+  "Topic :: Office/Business :: Financial :: Accounting",
+  "Typing :: Typed",
+]
+
+[project.optional-dependencies]
+pydantic = ["pydantic>=2.0.0"]
+
+[project.urls]
+Homepage = "https://github.com/vovanmix-oss/pydantic-money"
+Repository = "https://github.com/vovanmix-oss/pydantic-money"
+Issues = "https://github.com/vovanmix-oss/pydantic-money/issues"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+pydantic_money = ["py.typed"]

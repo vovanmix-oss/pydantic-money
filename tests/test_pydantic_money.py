@@ -68,3 +68,18 @@ def test_pydantic_v2_validation_serialization_and_json_schema() -> None:
     schema_str = str(schema)
     assert "ISO-4217" in schema_str
     assert "additionalProperties" in schema_str
+
+
+def test_sum_division_exact_huge_allocation_and_symbol_formatting() -> None:
+    items = [Money("10.25", "USD"), Money("20.75", "USD"), Money("5.00", "USD")]
+    total = sum(items)
+    assert total == Money("36.00", "USD")
+    assert (total / 3) == Money("12.00", "USD")
+    assert total / Money("18.00", "USD") == Decimal("2")
+    assert Money("1234.5", "USD").format_symbol() == "$1,234.50"
+    assert Money("-1234.5", "EUR").format_symbol(thousands_sep=".", decimal_sep=",") == "-€1.234,50"
+
+    # Huge repeating-ratio allocation invariant (previously vulnerable to Decimal context precision)
+    huge = Money("999999999999999999999999.99", "USD")
+    parts = huge.allocate([1, 1, 1, 1, 1, 1, 1])
+    assert sum(parts) == huge

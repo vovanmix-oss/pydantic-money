@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass
+import math
 from decimal import ROUND_HALF_EVEN, Decimal, InvalidOperation
 from fractions import Fraction
 from typing import Any, Sequence
@@ -51,6 +52,12 @@ class Money:
 
     @classmethod
     def from_float(cls, value: float, currency: str | Currency, *, rounding: str = ROUND_HALF_EVEN) -> Money:
+        if isinstance(value, bool):
+            raise TypeError("Boolean values cannot be converted to Money via from_float().")
+        if not isinstance(value, (int, float)):
+            raise TypeError(f"from_float() expects int or float, got {type(value).__name__}.")
+        if not math.isfinite(float(value)):
+            raise ValueError("Monetary amount must be finite.")
         cur = get_currency(currency)
         return cls(Decimal(str(value)).quantize(cur.quantum, rounding=rounding), cur)
 
@@ -147,7 +154,13 @@ class Money:
     def __mul__(self, factor: int | Decimal | str) -> Money:
         if isinstance(factor, (float, bool)):
             raise TypeError("Multiply Money by Decimal or int, not float or bool.")
-        return Money(self.amount * Decimal(str(factor)), self.currency)
+        try:
+            dec = factor if isinstance(factor, Decimal) else Decimal(str(factor))
+        except InvalidOperation as exc:
+            raise ValueError(f"Invalid multiplication factor: {factor!r}") from exc
+        if not dec.is_finite():
+            raise ValueError("Multiplication factor must be finite.")
+        return Money(self.amount * dec, self.currency)
 
     def __rmul__(self, factor: int | Decimal | str) -> Money:
         return self.__mul__(factor)
@@ -160,7 +173,12 @@ class Money:
             return self.amount / o.amount
         if isinstance(divisor, (float, bool)):
             raise TypeError("Divide Money by Decimal, int, str, or same-currency Money, not float or bool.")
-        d = Decimal(str(divisor))
+        try:
+            d = divisor if isinstance(divisor, Decimal) else Decimal(str(divisor))
+        except InvalidOperation as exc:
+            raise ValueError(f"Invalid divisor: {divisor!r}") from exc
+        if not d.is_finite():
+            raise ValueError("Divisor must be finite.")
         if d == 0:
             raise ZeroDivisionError("Cannot divide Money by zero.")
         return Money(self.amount / d, self.currency)
@@ -185,11 +203,14 @@ class Money:
         round_result: bool = True,
         rounding: str = ROUND_HALF_EVEN,
     ) -> Money:
-        if isinstance(rate, float):
-            raise TypeError("FX rate must be Decimal, str, or int, not binary float.")
-        r = Decimal(str(rate))
-        if r <= 0:
-            raise ValueError("FX conversion rate must be > 0.")
+        if isinstance(rate, (float, bool)):
+            raise TypeError("FX rate must be Decimal, str, or int, not binary float or bool.")
+        try:
+            r = rate if isinstance(rate, Decimal) else Decimal(str(rate))
+        except InvalidOperation as exc:
+            raise ValueError(f"Invalid FX conversion rate: {rate!r}") from exc
+        if not r.is_finite() or r <= 0:
+            raise ValueError("FX conversion rate must be finite and > 0.")
         target = get_currency(target_currency)
         return Money(self.amount * r, target, round_to_currency=round_result, rounding=rounding)
 
@@ -199,9 +220,19 @@ class Money:
         """
         if not ratios:
             raise ValueError("Allocation ratios cannot be empty.")
-        dec_ratios = [Decimal(str(r)) for r in ratios]
-        if any(r < 0 for r in dec_ratios):
-            raise ValueError("Allocation ratios must be non-negative.")
+        dec_ratios: list[Decimal] = []
+        for raw in ratios:
+            if isinstance(raw, (float, bool)):
+                raise TypeError("Allocation ratios must be int, Decimal, or str, not float or bool.")
+            try:
+                dr = raw if isinstance(raw, Decimal) else Decimal(str(raw))
+            except InvalidOperation as exc:
+                raise ValueError(f"Invalid allocation ratio: {raw!r}") from exc
+            if not dr.is_finite():
+                raise ValueError("Allocation ratios must be finite.")
+            if dr < 0:
+                raise ValueError("Allocation ratios must be non-negative.")
+            dec_ratios.append(dr)
         total_weight = sum(dec_ratios, Decimal(0))
         if total_weight <= 0:
             raise ValueError("Sum of allocation ratios must be > 0.")

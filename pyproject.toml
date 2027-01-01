@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "pydantic-money"
-version = "0.1.0"
+version = "0.1.1"
 description = "Zero-dependency immutable ISO-4217 Decimal & minor-unit Money arithmetic with lossless Largest-Remainder allocation and native Pydantic v2 core/JSON schema hooks (modern replacement for py-moneyed & py-money)."
 readme = "README.md"
 license = "MIT"

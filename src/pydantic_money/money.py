@@ -3,6 +3,7 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass
 from decimal import ROUND_HALF_EVEN, Decimal, InvalidOperation
+from fractions import Fraction
 from typing import Any, Sequence
 
 from .currencies import Currency, get_currency
@@ -29,6 +30,8 @@ class Money:
         round_to_currency: bool = False,
         rounding: str = ROUND_HALF_EVEN,
     ) -> None:
+        if isinstance(amount, bool):
+            raise TypeError("Passing bool to Money() is forbidden.")
         if isinstance(amount, float):
             raise TypeError(
                 "Passing binary float directly to Money() is forbidden to prevent precision loss; "
@@ -98,6 +101,18 @@ class Money:
         q = self.quantize()
         return f"{self.currency.code} {format(q.amount, f'.{self.currency.decimals}f')}"
 
+    def format_symbol(self, *, thousands_sep: str = ",", decimal_sep: str = ".") -> str:
+        symbols = {"USD": "$", "EUR": "€", "GBP": "£", "JPY": "¥", "CAD": "CA$", "AUD": "A$", "CHF": "CHF "}
+        q = self.quantize()
+        sign = "-" if q.amount < 0 else ""
+        raw = format(abs(q.amount), f",.{self.currency.decimals}f")
+        if thousands_sep != "," or decimal_sep != ".":
+            parts = raw.split(".")
+            int_part = parts[0].replace(",", thousands_sep)
+            raw = int_part if len(parts) == 1 else f"{int_part}{decimal_sep}{parts[1]}"
+        sym = symbols.get(self.currency.code, f"{self.currency.code} ")
+        return f"{sign}{sym}{raw}"
+
     def __str__(self) -> str:
         return self.format()
 
@@ -114,6 +129,11 @@ class Money:
         o = self._assert_same_currency(other)
         return Money(self.amount + o.amount, self.currency)
 
+    def __radd__(self, other: object) -> Money:
+        if other == 0 and not isinstance(other, bool):
+            return self
+        return self.__add__(other)  # type: ignore[arg-type]
+
     def __sub__(self, other: Money) -> Money:
         o = self._assert_same_currency(other)
         return Money(self.amount - o.amount, self.currency)
@@ -125,12 +145,25 @@ class Money:
         return Money(abs(self.amount), self.currency)
 
     def __mul__(self, factor: int | Decimal | str) -> Money:
-        if isinstance(factor, float):
-            raise TypeError("Multiply Money by Decimal or int, not binary float.")
+        if isinstance(factor, (float, bool)):
+            raise TypeError("Multiply Money by Decimal or int, not float or bool.")
         return Money(self.amount * Decimal(str(factor)), self.currency)
 
     def __rmul__(self, factor: int | Decimal | str) -> Money:
         return self.__mul__(factor)
+
+    def __truediv__(self, divisor: int | Decimal | str | Money) -> Money | Decimal:
+        if isinstance(divisor, Money):
+            o = self._assert_same_currency(divisor)
+            if o.amount == 0:
+                raise ZeroDivisionError("Cannot divide Money by zero Money.")
+            return self.amount / o.amount
+        if isinstance(divisor, (float, bool)):
+            raise TypeError("Divide Money by Decimal, int, str, or same-currency Money, not float or bool.")
+        d = Decimal(str(divisor))
+        if d == 0:
+            raise ZeroDivisionError("Cannot divide Money by zero.")
+        return Money(self.amount / d, self.currency)
 
     def __lt__(self, other: Money) -> bool:
         return self.amount < self._assert_same_currency(other).amount
@@ -177,13 +210,15 @@ class Money:
         sign = -1 if total_minor < 0 else 1
         abs_minor = abs(total_minor)
 
+        frac_weights = [Fraction(w) for w in dec_ratios]
+        frac_total = sum(frac_weights, Fraction(0))
         floors: list[int] = []
-        remainders: list[tuple[Decimal, int]] = []
-        for idx, w in enumerate(dec_ratios):
-            exact = (Decimal(abs_minor) * w) / total_weight
-            fl = int(exact)
+        remainders: list[tuple[Fraction, int]] = []
+        for idx, fw in enumerate(frac_weights):
+            exact_q = (Fraction(abs_minor) * fw) / frac_total
+            fl = exact_q.numerator // exact_q.denominator
             floors.append(fl)
-            remainders.append((exact - Decimal(fl), -idx))  # -idx breaks ties first-to-last deterministically
+            remainders.append((exact_q - fl, -idx))  # -idx breaks ties first-to-last deterministically
 
         leftover = abs_minor - sum(floors)
         remainders.sort(reverse=True)
@@ -212,20 +247,29 @@ class Money:
     @classmethod
     def __get_pydantic_json_schema__(cls, _core_schema: Any, _handler: Any) -> dict[str, Any]:
         return {
-            "type": "object",
             "title": "Money",
-            "required": ["amount", "currency"],
-            "additionalProperties": False,
-            "properties": {
-                "amount": {
-                    "type": "string",
-                    "pattern": r"^[+-]?\d+(\.\d+)?$",
-                    "description": "Exact base-10 decimal monetary amount formatted to currency minor units.",
+            "anyOf": [
+                {
+                    "type": "object",
+                    "required": ["amount", "currency"],
+                    "additionalProperties": False,
+                    "properties": {
+                        "amount": {
+                            "type": "string",
+                            "pattern": r"^[+-]?\d+(\.\d+)?$",
+                            "description": "Exact base-10 decimal monetary amount formatted to currency minor units.",
+                        },
+                        "currency": {
+                            "type": "string",
+                            "pattern": r"^[A-Z]{3,10}$",
+                            "description": "ISO-4217 currency code (e.g. USD, EUR, JPY, KWD, XCG).",
+                        },
+                    },
                 },
-                "currency": {
+                {
                     "type": "string",
-                    "pattern": r"^[A-Z]{3,10}$",
-                    "description": "ISO-4217 currency code (e.g. USD, EUR, JPY, KWD, XCG).",
+                    "pattern": r"^([A-Za-z]{3,10}\s+[+-]?\d+(\.\d+)?|[+-]?\d+(\.\d+)?\s+[A-Za-z]{3,10})$",
+                    "description": "Compact string representation such as 'USD 125.50' or '125.50 EUR'.",
                 },
-            },
+            ],
         }

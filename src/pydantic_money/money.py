@@ -5,7 +5,10 @@ from dataclasses import dataclass
 import math
 from decimal import ROUND_HALF_EVEN, Decimal, InvalidOperation
 from fractions import Fraction
-from typing import Any, Sequence
+from typing import TYPE_CHECKING, Any, Sequence, overload
+
+if TYPE_CHECKING:
+    from .bag import MoneyBag
 
 from .currencies import Currency, get_currency
 
@@ -135,7 +138,15 @@ class Money:
             )
         return other
 
-    def __add__(self, other: Money) -> Money:
+    @overload
+    def __add__(self, other: Money) -> Money: ...
+
+    @overload
+    def __add__(self, other: MoneyBag) -> MoneyBag: ...
+
+    def __add__(self, other: Any) -> Any:
+        if type(other).__name__ == "MoneyBag":
+            return NotImplemented
         o = self._assert_same_currency(other)
         return Money(self.amount + o.amount, self.currency)
 
@@ -145,7 +156,15 @@ class Money:
         o = self._assert_same_currency(other)
         return Money(self.amount + o.amount, self.currency)
 
-    def __sub__(self, other: Money) -> Money:
+    @overload
+    def __sub__(self, other: Money) -> Money: ...
+
+    @overload
+    def __sub__(self, other: MoneyBag) -> MoneyBag: ...
+
+    def __sub__(self, other: Any) -> Any:
+        if type(other).__name__ == "MoneyBag":
+            return NotImplemented
         o = self._assert_same_currency(other)
         return Money(self.amount - o.amount, self.currency)
 

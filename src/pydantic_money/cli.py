@@ -5,6 +5,7 @@ import json
 import sys
 from typing import Any
 
+from .bag import MoneyBag
 from .currencies import CURRENCIES, UnknownCurrencyError, get_currency
 from .money import CurrencyMismatchError, Money
 
@@ -20,7 +21,7 @@ def _emit_error(msg: str, json_mode: bool, exit_code: int = 2) -> int:
 def run_cli(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         prog="pydantic-money",
-        description="ISO-4217 Decimal Money parser, lossless allocator, and FX converter CLI.",
+        description="ISO-4217 Decimal Money & MoneyBag parser, lossless allocator, and FX converter CLI.",
     )
     parser.add_argument("--json", action="store_true", help="Emit deterministic JSON output on stdout")
     sub = parser.add_subparsers(dest="command")
@@ -39,6 +40,17 @@ def run_cli(argv: list[str] | None = None) -> int:
     p_conv.add_argument("target", help="Target ISO-4217 currency code")
     p_conv.add_argument("rate", help="Exact Decimal FX rate")
     p_conv.add_argument("--json", action="store_true", dest="sub_json")
+
+    p_bag = sub.add_parser("bag", help="Accumulate multi-currency Money entries and optionally settle at FX rates")
+    p_bag.add_argument("entries", nargs="+", help="Money strings such as 'USD 100.00' 'EUR 80.00' 'USD -25.50'")
+    p_bag.add_argument("--settle", default=None, help="Optional target currency code to settle all balances into")
+    p_bag.add_argument(
+        "--rate",
+        action="append",
+        default=[],
+        help="Repeatable CODE=RATE FX pair for --settle (e.g. --rate EUR=1.085)",
+    )
+    p_bag.add_argument("--json", action="store_true", dest="sub_json")
 
     p_cur = sub.add_parser("currency", help="Inspect an ISO-4217 currency specification")
     p_cur.add_argument("code", nargs="?", help="Optional currency code (lists count if omitted)")
@@ -92,6 +104,34 @@ def run_cli(argv: list[str] | None = None) -> int:
                 sys.stdout.write(out.format() + "\n")
             return 0
 
+        if args.command == "bag":
+            bag = MoneyBag(args.entries)
+            settled_dict: dict[str, str] | None = None
+            settled_str: str | None = None
+            if args.settle:
+                rates_map: dict[str, str] = {}
+                for pair in args.rate:
+                    if "=" not in pair:
+                        raise ValueError(f"Invalid --rate {pair!r} (expected CODE=DECIMAL_RATE)")
+                    k, v = pair.split("=", 1)
+                    rates_map[k.strip()] = v.strip()
+                settled = bag.convert_all(args.settle, rates_map)
+                settled_dict = settled.to_dict()
+                settled_str = settled.format()
+            payload = {
+                "balances": bag.to_dict(),
+                "entries": bag.to_list(),
+                **({"settled": settled_dict} if settled_dict is not None else {}),
+            }
+            if json_mode:
+                sys.stdout.write(json.dumps(payload, indent=2) + "\n")
+            else:
+                line = str(bag)
+                if settled_str is not None:
+                    line = f"{line} => {settled_str}"
+                sys.stdout.write(line + "\n")
+            return 0
+
         if args.command == "currency":
             if args.code:
                 c = get_currency(args.code)
@@ -109,7 +149,7 @@ def run_cli(argv: list[str] | None = None) -> int:
             return 0
 
         return _emit_error(f"unknown command {args.command!r}", json_mode, 2)
-    except (ValueError, TypeError, UnknownCurrencyError, CurrencyMismatchError) as exc:
+    except (ValueError, TypeError, KeyError, UnknownCurrencyError, CurrencyMismatchError) as exc:
         return _emit_error(str(exc), json_mode, 1)
 
 

@@ -1,12 +1,17 @@
 # pydantic-money
 
-> Zero-dependency exact Decimal ISO-4217 Money value object for Python with native Pydantic v2 validation, JSON Schema, largest-remainder allocation, and strict anti-float/anti-bool safety.
+> Zero-dependency Python 3.10+ ISO-4217 exact `Decimal` & minor-unit `Money` value type, immutable multi-currency `MoneyBag` ledger accumulator, Largest-Remainder (Foemmel) penny-conserving allocator, native Pydantic v2 / OpenAPI JSON Schema hooks, and `--json` CLI.
 
-## Primary Exports
-- `Money(amount, currency)`: Immutable exact-Decimal value object rejecting raw `float` and `bool` inputs.
-- `Money.from_float(value, currency)`: Explicit opt-in float conversion quantized to currency minor units.
-- `Money.from_minor_units(minor, currency)` / `.minor_units`: Exact integer cents/minor-unit conversion.
-- `Money.parse(raw)`: Accepts `Money`, `{"amount": "12.50", "currency": "USD"}`, `"USD 12.50"`, or `"12.50 EUR"`.
-- `Money.convert_to(target_currency, rate)`: Exact FX conversion with positive finite `Decimal`/`str`/`int` rate.
-- `Money.allocate(ratios)`: Exact largest-remainder penny-conserving split using rational `Fraction` arithmetic.
-- `CURRENCIES`, `Currency`, `get_currency`, `register_currency`, `CurrencyMismatchError`, `UnknownCurrencyError`.
+## Exports (`from pydantic_money import ...`)
+- `Money(amount, currency, *, round_to_currency=False, rounding=ROUND_HALF_EVEN)` (forbids binary `float`/`bool`; use `Money.from_float(...)` or `Money.from_minor_units(...)` or `Money.parse(...)`).
+- `Money.allocate(ratios)` -> exact `list[Money]` summing to `self.quantize()` with zero lost minor units; `Money.convert_to(target_currency, rate)`.
+- `MoneyBag(items=None)` -> immutable, hashable multi-currency ledger (`+`, `-`, `*`, `sum()`, `bag["USD"]`, `MoneyBag.parse(...)`, Pydantic v2 validation & OpenAPI JSON Schema, and `bag.convert_all(target_currency, rates)`).
+- `Currency`, `CURRENCIES` (135 ISO-4217 codes including `XCG`, `ZWG`, `SLE`, 0/2/3/4-decimal currencies), `get_currency(code)`, `register_currency(...)`, `CurrencyMismatchError`, `UnknownCurrencyError`, `run_cli`.
+
+## CLI (`pydantic-money`)
+- `pydantic-money parse "USD 19.99" [--json]`
+- `pydantic-money allocate "USD 100.00" 1 1 1 [--json]`
+- `pydantic-money convert "EUR 80.00" USD 1.085 [--json]`
+- `pydantic-money bag "USD 100.00" "EUR 80.00" "USD -25.50" [--settle USD --rate EUR=1.085] [--json]`
+- `pydantic-money currency [CODE] [--json]`
+- Exit codes: `0` success, `1` domain/currency/parse error, `2` CLI usage error.

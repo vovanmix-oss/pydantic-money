@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
 from decimal import Decimal
 
@@ -176,8 +177,10 @@ def get_currency(code_or_currency: str | Currency) -> Currency:
 
 
 def register_currency(code: str, *, decimals: int, numeric: str = "000", name: str | None = None) -> Currency:
+    if isinstance(decimals, bool) or not isinstance(decimals, int):
+        raise TypeError("decimals must be an integer, not bool or float.")
     c = code.strip().upper()
-    if not c or decimals < 0 or decimals > 18:
+    if not re.fullmatch(r"[A-Z]{3,10}", c) or decimals < 0 or decimals > 18 or not re.fullmatch(r"[0-9]{3}", numeric):
         raise ValueError("Invalid currency registration parameters.")
     cur = Currency(code=c, numeric=numeric, decimals=decimals, name=name or c)
     CURRENCIES[c] = cur

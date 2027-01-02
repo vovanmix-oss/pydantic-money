@@ -76,6 +76,9 @@ class Money:
         if isinstance(raw, dict):
             if "amount" not in raw or "currency" not in raw:
                 raise ValueError("Money object requires 'amount' and 'currency' fields.")
+            extra_keys = set(raw.keys()) - {"amount", "currency"}
+            if extra_keys:
+                raise ValueError(f"Unexpected extra fields in Money object: {sorted(extra_keys)}")
             return cls(raw["amount"], raw["currency"])
         if isinstance(raw, str):
             s = raw.strip()
@@ -139,7 +142,8 @@ class Money:
     def __radd__(self, other: object) -> Money:
         if other == 0 and not isinstance(other, bool):
             return self
-        return self.__add__(other)  # type: ignore[arg-type]
+        o = self._assert_same_currency(other)
+        return Money(self.amount + o.amount, self.currency)
 
     def __sub__(self, other: Money) -> Money:
         o = self._assert_same_currency(other)
@@ -183,16 +187,24 @@ class Money:
             raise ZeroDivisionError("Cannot divide Money by zero.")
         return Money(self.amount / d, self.currency)
 
-    def __lt__(self, other: Money) -> bool:
+    def __lt__(self, other: object) -> bool:
+        if not isinstance(other, Money):
+            return NotImplemented
         return self.amount < self._assert_same_currency(other).amount
 
-    def __le__(self, other: Money) -> bool:
+    def __le__(self, other: object) -> bool:
+        if not isinstance(other, Money):
+            return NotImplemented
         return self.amount <= self._assert_same_currency(other).amount
 
-    def __gt__(self, other: Money) -> bool:
+    def __gt__(self, other: object) -> bool:
+        if not isinstance(other, Money):
+            return NotImplemented
         return self.amount > self._assert_same_currency(other).amount
 
-    def __ge__(self, other: Money) -> bool:
+    def __ge__(self, other: object) -> bool:
+        if not isinstance(other, Money):
+            return NotImplemented
         return self.amount >= self._assert_same_currency(other).amount
 
     def convert_to(
@@ -214,7 +226,7 @@ class Money:
         target = get_currency(target_currency)
         return Money(self.amount * r, target, round_to_currency=round_result, rounding=rounding)
 
-    def allocate(self, ratios: Sequence[int | Decimal]) -> list[Money]:
+    def allocate(self, ratios: Sequence[int | Decimal | str]) -> list[Money]:
         """Lossless Largest-Remainder (Foemmel's Conundrum) minor-unit allocation.
         Guarantees `sum(parts) == self.quantize()` to the exact minor unit with zero lost pennies.
         """

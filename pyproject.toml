@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "pydantic-money"
-version = "0.1.1"
+version = "0.1.2"
 description = "Zero-dependency immutable ISO-4217 Decimal & minor-unit Money arithmetic with lossless Largest-Remainder allocation and native Pydantic v2 core/JSON schema hooks (modern replacement for py-moneyed & py-money)."
 readme = "README.md"
 license = "MIT"
@@ -33,8 +33,11 @@ Homepage = "https://github.com/vovanmix-oss/pydantic-money"
 Repository = "https://github.com/vovanmix-oss/pydantic-money"
 Issues = "https://github.com/vovanmix-oss/pydantic-money/issues"
 
+[project.scripts]
+pydantic-money = "pydantic_money.cli:main"
+
 [tool.setuptools.packages.find]
 where = ["src"]
 
 [tool.setuptools.package-data]
-pydantic_money = ["py.typed"]
+pydantic_money = ["py.typed", "llms.txt"]

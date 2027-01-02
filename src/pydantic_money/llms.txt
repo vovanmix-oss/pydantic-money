@@ -1,0 +1,12 @@
+# pydantic-money
+
+> Zero-dependency exact Decimal ISO-4217 Money value object for Python with native Pydantic v2 validation, JSON Schema, largest-remainder allocation, and strict anti-float/anti-bool safety.
+
+## Primary Exports
+- `Money(amount, currency)`: Immutable exact-Decimal value object rejecting raw `float` and `bool` inputs.
+- `Money.from_float(value, currency)`: Explicit opt-in float conversion quantized to currency minor units.
+- `Money.from_minor_units(minor, currency)` / `.minor_units`: Exact integer cents/minor-unit conversion.
+- `Money.parse(raw)`: Accepts `Money`, `{"amount": "12.50", "currency": "USD"}`, `"USD 12.50"`, or `"12.50 EUR"`.
+- `Money.convert_to(target_currency, rate)`: Exact FX conversion with positive finite `Decimal`/`str`/`int` rate.
+- `Money.allocate(ratios)`: Exact largest-remainder penny-conserving split using rational `Fraction` arithmetic.
+- `CURRENCIES`, `Currency`, `get_currency`, `register_currency`, `CurrencyMismatchError`, `UnknownCurrencyError`.

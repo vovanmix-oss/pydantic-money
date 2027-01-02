@@ -17,8 +17,9 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - run: python -m pip install --upgrade pip pytest build twine "packaging>=24.2" pydantic
+      - run: python -m pip install --upgrade pip pytest pytest-cov hypothesis mypy build twine "packaging>=24.2" pydantic
       - run: python -m pip install -e .
+      - run: mypy --strict --no-warn-unused-ignores src/pydantic_money
       - run: pytest -q
       - run: python -m build
       - name: Check PYPI_API_TOKEN availability
